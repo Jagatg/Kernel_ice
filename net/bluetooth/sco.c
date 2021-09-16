@@ -278,10 +278,10 @@ static int sco_send_frame(struct sock *sk, struct sk_buff *skb)
 	int len = skb->len;
 
 	/* Check outgoing MTU */
-	if (skb->len > conn->mtu)
+	if (len > conn->mtu)
 		return -EINVAL;
 
-	BT_DBG("sk %p len %d", sk, skb->len);
+	BT_DBG("sk %p len %d", sk, len);
 
 	hci_send_sco(conn->hcon, skb);
 
@@ -719,6 +719,7 @@ static int sco_sock_sendmsg(struct socket *sock, struct msghdr *msg,
 		err = -ENOTCONN;
 
 	release_sock(sk);
+
 	if (err < 0)
 		kfree_skb(skb);
 	return err;
