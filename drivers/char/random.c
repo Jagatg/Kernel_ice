@@ -633,6 +633,7 @@ static int crng_fast_load(const char *cp, size_t len)
 {
 	unsigned long flags;
 	char *p;
+	bool init_done = false;
 
 	if (!spin_trylock_irqsave(&primary_crng.lock, flags))
 		return 0;
@@ -645,12 +646,14 @@ static int crng_fast_load(const char *cp, size_t len)
 		p[crng_init_cnt % CHACHA_KEY_SIZE] ^= *cp;
 		cp++; crng_init_cnt++; len--;
 	}
-	spin_unlock_irqrestore(&primary_crng.lock, flags);
 	if (crng_init_cnt >= CRNG_INIT_CNT_THRESH) {
 		invalidate_batched_entropy();
 		crng_init = 1;
-		pr_notice("fast init done\n");
+		init_done = true;
 	}
+	spin_unlock_irqrestore(&primary_crng.lock, flags);
+	if (init_done)
+		pr_notice("fast init done\n");
 	return 1;
 }
 
