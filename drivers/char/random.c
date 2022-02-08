@@ -525,7 +525,7 @@ static bool __init crng_init_try_arch_early(void)
 			rv = random_get_entropy();
 			arch_init = false;
 		}
-		primary_crng.state[i] ^= rv;
+		mix_pool_bytes(&rv, sizeof(rv));
 	}
 
 	return arch_init;
@@ -539,10 +539,10 @@ static void crng_initialize_secondary(struct crng_state *crng)
 	crng->init_time = jiffies - CRNG_RESEED_INTERVAL - 1;
 }
 
-static void __init crng_initialize_primary(void)
+static void __init crng_initialize_primary(bool arch_init)
 {
 	extract_entropy(&primary_crng.state[4], sizeof(u32) * 12);
-	if (crng_init_try_arch_early() && trust_cpu && crng_init < 2) {
+	if (arch_init && trust_cpu && crng_init < 2) {
 		invalidate_batched_entropy();
 		numa_crng_init();
 		crng_init = 2;
@@ -1393,10 +1393,12 @@ static void __init init_std_data(void)
  */
 int __init rand_initialize(void)
 {
+	bool arch_init = crng_init_try_arch_early();
+
 	init_std_data();
 	if (crng_need_final_init)
 		crng_finalize_init();
-	crng_initialize_primary();
+	crng_initialize_primary(arch_init);
 	crng_global_init_time = jiffies;
 	if (ratelimit_disable) {
 		urandom_warning.interval = 0;
