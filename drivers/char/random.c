@@ -1470,20 +1470,25 @@ static __poll_t random_poll(struct file *file, poll_table *wait)
 static int write_pool(const char __user *buffer, size_t count)
 {
 	size_t bytes;
+	int ret = 0;
 	u8 buf[BLAKE2S_BLOCK_SIZE];
 	const char __user *p = buffer;
 
 	while (count > 0) {
 		bytes = min(count, sizeof(buf));
-		if (copy_from_user(buf, p, bytes))
-			return -EFAULT;
+		if (copy_from_user(buf, p, bytes)) {
+			ret = -EFAULT;
+			goto out;
+		}
 		count -= bytes;
 		p += bytes;
 		mix_pool_bytes(buf, bytes);
 		cond_resched();
 	}
 
-	return 0;
+out:
+	memzero_explicit(buf, sizeof(buf));
+	return ret;
 }
 
 static ssize_t random_write(struct file *file, const char __user *buffer,
