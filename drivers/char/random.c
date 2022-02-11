@@ -327,6 +327,7 @@ static struct {
 };
 
 static void extract_entropy(void *buf, size_t nbytes);
+static bool drain_entropy(void *buf, size_t nbytes);
 
 static void crng_reseed(struct crng_state *crng);
 
@@ -665,15 +666,8 @@ static void crng_reseed(struct crng_state *crng)
 	} buf;
 
 	if (crng == &primary_crng) {
-		int entropy_count;
-		do {
-			entropy_count = READ_ONCE(input_pool.entropy_count);
-			if (entropy_count < POOL_MIN_BITS)
-				return;
-		} while (cmpxchg(&input_pool.entropy_count, entropy_count, 0) != entropy_count);
-		extract_entropy(buf.key, sizeof(buf.key));
-		wake_up_interruptible(&random_write_wait);
-		kill_fasync(&fasync, SIGIO, POLL_OUT);
+		if (!drain_entropy(buf.key, sizeof(buf.key)))
+			return;
 	} else {
 		_extract_crng(&primary_crng, buf.block);
 		_crng_backtrack_protect(&primary_crng, buf.block,
@@ -1048,6 +1042,22 @@ static void extract_entropy(void *buf, size_t nbytes)
 
 	memzero_explicit(seed, sizeof(seed));
 	memzero_explicit(&block, sizeof(block));
+}
+
+static bool drain_entropy(void *buf, size_t nbytes)
+{
+	int entropy_count;
+
+	do {
+		entropy_count = READ_ONCE(input_pool.entropy_count);
+		if (entropy_count < POOL_MIN_BITS)
+			return false;
+	} while (cmpxchg(&input_pool.entropy_count, entropy_count, 0) != entropy_count);
+
+	extract_entropy(buf, nbytes);
+	wake_up_interruptible(&random_write_wait);
+	kill_fasync(&fasync, SIGIO, POLL_OUT);
+	return true;
 }
 
 #define warn_unseeded_randomness(previous) \
