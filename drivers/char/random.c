@@ -491,7 +491,7 @@ static bool __init crng_init_try_arch_early(void)
 			rv = random_get_entropy();
 			arch_init = false;
 		}
-		mix_pool_bytes(&rv, sizeof(rv));
+		_mix_pool_bytes(&rv, sizeof(rv));
 	}
 
 	return arch_init;
@@ -1340,14 +1340,14 @@ static void __init init_std_data(void)
 	ktime_t now = ktime_get_real();
 	unsigned long rv;
 
-	mix_pool_bytes(&now, sizeof(now));
+	_mix_pool_bytes(&now, sizeof(now));
 	for (i = BLAKE2S_BLOCK_SIZE; i > 0; i -= sizeof(rv)) {
 		if (!arch_get_random_seed_long(&rv) &&
 		    !arch_get_random_long(&rv))
 			rv = random_get_entropy();
-		mix_pool_bytes(&rv, sizeof(rv));
+		_mix_pool_bytes(&rv, sizeof(rv));
 	}
-	mix_pool_bytes(utsname(), sizeof(*(utsname())));
+	_mix_pool_bytes(utsname(), sizeof(*(utsname())));
 }
 
 /*
