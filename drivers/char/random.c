@@ -592,68 +592,58 @@ static struct crng_state *select_crng(void)
 }
 
 /*
- * crng_fast_load() can be called by code in the interrupt service
- * path.  So we can't afford to dilly-dally.
+ * Early data is added directly to the primary CRNG key. Fast injection is
+ * only used from interrupt context; accounting is reserved for sources that
+ * can be trusted to contribute entropy.
  */
-static int crng_fast_load(const char *cp, size_t len)
+static size_t crng_pre_init_inject(const void *input, size_t len,
+				   bool fast, bool account)
 {
 	unsigned long flags;
-	char *p;
 	bool init_done = false;
-
-	if (!spin_trylock_irqsave(&primary_crng.lock, flags))
-		return 0;
+	if (fast) {
+		if (!spin_trylock_irqsave(&primary_crng.lock, flags))
+			return 0;
+	} else {
+		spin_lock_irqsave(&primary_crng.lock, flags);
+	}
 	if (crng_init != 0) {
 		spin_unlock_irqrestore(&primary_crng.lock, flags);
 		return 0;
 	}
-	p = (unsigned char *) &primary_crng.state[4];
-	while (len > 0 && crng_init_cnt < CRNG_INIT_CNT_THRESH) {
-		p[crng_init_cnt % CHACHA_KEY_SIZE] ^= *cp;
-		cp++; crng_init_cnt++; len--;
+
+	if (account)
+		len = min_t(size_t, len, CRNG_INIT_CNT_THRESH - crng_init_cnt);
+
+	if (fast) {
+		const u8 *src = input;
+		u8 *key = (u8 *)&primary_crng.state[4];
+		size_t i;
+
+		for (i = 0; i < len; ++i)
+			key[(crng_init_cnt + i) % CHACHA_KEY_SIZE] ^= src[i];
+	} else {
+		struct blake2s_state hash;
+
+		blake2s_init(&hash, CHACHA_KEY_SIZE);
+		blake2s_update(&hash, &primary_crng.state[4], CHACHA_KEY_SIZE);
+		blake2s_update(&hash, input, len);
+		blake2s_final(&hash, (u8 *)&primary_crng.state[4]);
 	}
-	if (crng_init_cnt >= CRNG_INIT_CNT_THRESH) {
-		invalidate_batched_entropy();
-		crng_init = 1;
-		init_done = true;
+
+	if (account) {
+		crng_init_cnt += len;
+		if (crng_init_cnt >= CRNG_INIT_CNT_THRESH) {
+			invalidate_batched_entropy();
+			crng_init = 1;
+			init_done = true;
+		}
 	}
 	spin_unlock_irqrestore(&primary_crng.lock, flags);
+
 	if (init_done)
 		pr_notice("fast init done\n");
-	return 1;
-}
-
-/*
- * crng_slow_load() is called by add_device_randomness, which has two
- * attributes.  (1) We can't trust the buffer passed to it is
- * guaranteed to be unpredictable (so it might not have any entropy at
- * all), and (2) it doesn't have the performance constraints of
- * crng_fast_load().
- *
- * So we hash the existing key together with the new data. Finally, we
- * do *not* advance crng_init_cnt since buffer we may get may be
- * something like a fixed DMI table (for example), which might very
- * well be unique to the machine, but is otherwise unvarying.
- */
-static int crng_slow_load(const void *cp, size_t len)
-{
-	unsigned long flags;
-	struct blake2s_state hash;
-
-	blake2s_init(&hash, CHACHA_KEY_SIZE);
-
-	if (!spin_trylock_irqsave(&primary_crng.lock, flags))
-		return 0;
-	if (crng_init != 0) {
-		spin_unlock_irqrestore(&primary_crng.lock, flags);
-		return 0;
-	}
-
-	blake2s_update(&hash, &primary_crng.state[4], CHACHA_KEY_SIZE);
-	blake2s_update(&hash, cp, len);
-	blake2s_final(&hash, (u8 *)&primary_crng.state[4]);
-	spin_unlock_irqrestore(&primary_crng.lock, flags);
-	return 1;
+	return len;
 }
 
 static void crng_reseed(struct crng_state *crng)
@@ -819,7 +809,7 @@ void add_device_randomness(const void *buf, unsigned int size)
 	unsigned long flags;
 
 	if (!crng_ready() && size)
-		crng_slow_load(buf, size);
+		crng_pre_init_inject(buf, size, false, false);
 
 	trace_add_device_randomness(size, _RET_IP_);
 	spin_lock_irqsave(&input_pool.lock, flags);
@@ -974,7 +964,8 @@ void add_interrupt_randomness(int irq)
 
 	if (unlikely(crng_init == 0)) {
 		if (new_count >= 64 &&
-		    crng_fast_load(fast_pool->pool32, sizeof(fast_pool->pool32)) > 0) {
+		    crng_pre_init_inject(fast_pool->pool32,
+					 sizeof(fast_pool->pool32), true, true) > 0) {
 			atomic_set(&fast_pool->count, 0);
 			fast_pool->last = now;
 			if (spin_trylock(&input_pool.lock)) {
@@ -1814,7 +1805,7 @@ void add_hwgenerator_randomness(const char *buffer, size_t count,
 				size_t entropy)
 {
 	if (unlikely(crng_init == 0)) {
-		size_t ret = crng_fast_load(buffer, count);
+		size_t ret = crng_pre_init_inject(buffer, count, false, true);
 		mix_pool_bytes(buffer, ret);
 		count -= ret;
 		buffer += ret;
