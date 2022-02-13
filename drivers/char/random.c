@@ -896,6 +896,14 @@ EXPORT_SYMBOL_GPL(add_input_randomness);
 
 static DEFINE_PER_CPU(struct fast_pool, irq_randomness);
 
+#ifdef CONFIG_SMP
+int random_online_cpu(unsigned int cpu)
+{
+	atomic_set(&per_cpu_ptr(&irq_randomness, cpu)->count, 0);
+	return 0;
+}
+#endif
+
 static __u32 get_reg(struct fast_pool *f, struct pt_regs *regs)
 {
 	__u32 *ptr = (__u32 *) regs;
@@ -1728,6 +1736,15 @@ u64 get_random_u64(void)
 EXPORT_SYMBOL(get_random_u64);
 
 static DEFINE_PER_CPU(struct batched_entropy, batched_entropy_u32);
+
+#ifdef CONFIG_SMP
+int random_prepare_cpu(unsigned int cpu)
+{
+	per_cpu_ptr(&batched_entropy_u32, cpu)->position = 0;
+	per_cpu_ptr(&batched_entropy_u64, cpu)->position = 0;
+	return 0;
+}
+#endif
 
 u32 get_random_u32(void)
 {
