@@ -592,21 +592,18 @@ static struct crng_state *select_crng(void)
 }
 
 /*
- * Early data is added directly to the primary CRNG key. Fast injection is
- * only used from interrupt context; accounting is reserved for sources that
- * can be trusted to contribute entropy.
+ * Early data is added directly to the primary CRNG key. Accounting is
+ * reserved for sources that can be trusted to contribute entropy.
  */
 static size_t crng_pre_init_inject(const void *input, size_t len,
-				   bool fast, bool account)
+				   bool account)
 {
 	unsigned long flags;
 	bool init_done = false;
-	if (fast) {
-		if (!spin_trylock_irqsave(&primary_crng.lock, flags))
-			return 0;
-	} else {
-		spin_lock_irqsave(&primary_crng.lock, flags);
-	}
+	struct blake2s_state hash;
+
+	blake2s_init(&hash, CHACHA_KEY_SIZE);
+	spin_lock_irqsave(&primary_crng.lock, flags);
 	if (crng_init != 0) {
 		spin_unlock_irqrestore(&primary_crng.lock, flags);
 		return 0;
@@ -615,21 +612,9 @@ static size_t crng_pre_init_inject(const void *input, size_t len,
 	if (account)
 		len = min_t(size_t, len, CRNG_INIT_CNT_THRESH - crng_init_cnt);
 
-	if (fast) {
-		const u8 *src = input;
-		u8 *key = (u8 *)&primary_crng.state[4];
-		size_t i;
-
-		for (i = 0; i < len; ++i)
-			key[(crng_init_cnt + i) % CHACHA_KEY_SIZE] ^= src[i];
-	} else {
-		struct blake2s_state hash;
-
-		blake2s_init(&hash, CHACHA_KEY_SIZE);
-		blake2s_update(&hash, &primary_crng.state[4], CHACHA_KEY_SIZE);
-		blake2s_update(&hash, input, len);
-		blake2s_final(&hash, (u8 *)&primary_crng.state[4]);
-	}
+	blake2s_update(&hash, &primary_crng.state[4], CHACHA_KEY_SIZE);
+	blake2s_update(&hash, input, len);
+	blake2s_final(&hash, (u8 *)&primary_crng.state[4]);
 
 	if (account) {
 		crng_init_cnt += len;
@@ -809,7 +794,7 @@ void add_device_randomness(const void *buf, unsigned int size)
 	unsigned long flags, now = jiffies;
 
 	if (crng_init == 0 && size)
-		crng_pre_init_inject(buf, size, false, false);
+		crng_pre_init_inject(buf, size, false);
 
 	trace_add_device_randomness(size, _RET_IP_);
 	spin_lock_irqsave(&input_pool.lock, flags);
@@ -935,8 +920,13 @@ static void mix_interrupt_randomness(struct work_struct *work)
 	fast_pool->last = jiffies;
 	local_irq_enable();
 
-	mix_pool_bytes(pool, sizeof(pool));
-	credit_entropy_bits(1);
+	if (unlikely(crng_init == 0)) {
+		crng_pre_init_inject(pool, sizeof(pool), true);
+		mix_pool_bytes(pool, sizeof(pool));
+	} else {
+		mix_pool_bytes(pool, sizeof(pool));
+		credit_entropy_bits(1);
+	}
 	memzero_explicit(pool, sizeof(pool));
 }
 
@@ -969,24 +959,11 @@ void add_interrupt_randomness(int irq)
 	fast_mix(fast_pool->pool32);
 	new_count = (unsigned int)atomic_inc_return_acquire(&fast_pool->count);
 
-	if (unlikely(crng_init == 0)) {
-		if (new_count >= 64 &&
-		    crng_pre_init_inject(fast_pool->pool32,
-					 sizeof(fast_pool->pool32), true, true) > 0) {
-			atomic_set(&fast_pool->count, 0);
-			fast_pool->last = now;
-			if (spin_trylock(&input_pool.lock)) {
-				_mix_pool_bytes(&fast_pool->pool32, sizeof(fast_pool->pool32));
-				spin_unlock(&input_pool.lock);
-			}
-		}
-		return;
-	}
-
 	if (new_count & MIX_INFLIGHT)
 		return;
 
-	if (new_count < 64 && !time_after(now, fast_pool->last + HZ))
+	if (new_count < 64 && (!time_after(now, fast_pool->last + HZ) ||
+			       unlikely(crng_init == 0)))
 		return;
 
 	if (unlikely(!fast_pool->mix.func))
@@ -1818,7 +1795,7 @@ void add_hwgenerator_randomness(const char *buffer, size_t count,
 				size_t entropy)
 {
 	if (unlikely(crng_init == 0)) {
-		size_t ret = crng_pre_init_inject(buffer, count, false, true);
+		size_t ret = crng_pre_init_inject(buffer, count, true);
 		mix_pool_bytes(buffer, ret);
 		count -= ret;
 		buffer += ret;
