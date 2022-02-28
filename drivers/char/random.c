@@ -1575,7 +1575,7 @@ SYSCALL_DEFINE3(getrandom, char __user *, buf, size_t, count, unsigned int,
 
 #include <linux/sysctl.h>
 
-static int random_min_urandom_seed = 60;
+static int random_min_urandom_seed = CRNG_RESEED_INTERVAL / HZ;
 static int random_write_wakeup_bits = POOL_MIN_BITS;
 static int sysctl_poolsize = POOL_BITS;
 static u8 sysctl_bootid[UUID_SIZE];
