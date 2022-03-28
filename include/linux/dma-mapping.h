@@ -121,12 +121,6 @@
  */
 #define DMA_ATTR_IOMMU_USE_LLC_NWA	(1UL << 18)
 
-/*
- * DMA_ATTR_OVERWRITE: tells the DMA-mapping subsystem that DMA writes
- * will overwrite the mapped buffer, preserving no previous contents.
- */
-#define DMA_ATTR_OVERWRITE		(1UL << 19)
-
 #define DMA_ERROR_CODE       (~(dma_addr_t)0)
 
 /*
