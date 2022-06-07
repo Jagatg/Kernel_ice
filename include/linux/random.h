@@ -17,7 +17,7 @@ struct random_ready_callback {
 };
 
 extern void add_device_randomness(const void *, size_t);
-extern void add_bootloader_randomness(const void *, size_t);
+void __init add_bootloader_randomness(const void *buf, size_t len);
 
 #if defined(LATENT_ENTROPY_PLUGIN) && !defined(__CHECKER__)
 static inline void add_latent_entropy(void)
