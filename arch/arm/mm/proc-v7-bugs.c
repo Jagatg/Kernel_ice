@@ -118,6 +118,7 @@ static void cpu_v7_spectre_init(void)
 #else
 static void cpu_v7_spectre_init(void)
 {
+	pr_info_once("Spectre V2: workarounds disabled by configuration\n");
 }
 #endif
 
