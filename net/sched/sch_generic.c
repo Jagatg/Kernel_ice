@@ -965,6 +965,7 @@ void qdisc_destroy(struct Qdisc *qdisc)
 
 	if (!qdisc)
 		return;
+
 	ops = qdisc->ops;
 
 	if (qdisc->flags & TCQ_F_BUILTIN ||
