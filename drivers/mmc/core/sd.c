@@ -785,7 +785,8 @@ try_again:
 	 * Switch procedure. SPI mode doesn't support CMD11.
 	 */
 	if (!mmc_host_is_spi(host) && rocr &&
-	   ((*rocr & 0x41000000) == 0x41000000)) {
+	   ((*rocr & (SD_OCR_CCS | SD_ROCR_S18A)) ==
+	    (SD_OCR_CCS | SD_ROCR_S18A))) {
 		err = mmc_set_uhs_voltage(host, pocr);
 		if (err == -EAGAIN) {
 			retries--;
