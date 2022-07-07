@@ -668,7 +668,7 @@ asmlinkage __visible void __init start_kernel(void)
 	 * - setup_arch() for any UEFI RNG entropy and boot cmdline access
 	 * - timekeeping_init() for ktime entropy used in random_init()
 	 * - time_init() for making random_get_entropy() work on some platforms
-	 * - random_init() to initialize the RNG from early entropy sources
+	 * - random_init() to initialize the RNG from from early entropy sources
 	 */
 	random_init(command_line);
 	boot_init_stack_canary();

@@ -1147,11 +1147,9 @@ struct eth_dev *gether_setup_name(struct usb_gadget *g,
 	} else {
 		net->addr_assign_type = NET_ADDR_SET;
 	}
-	ether_addr_copy(dev->host_mac, a);
-	pr_debug("%s, rndis: %x:%x:%x:%x:%x:%x\n", __func__,
-		   dev->host_mac[0], dev->host_mac[1],
-		   dev->host_mac[2], dev->host_mac[3],
-		   dev->host_mac[4], dev->host_mac[5]);
+	if (get_ether_addr(host_addr, dev->host_mac))
+		dev_warn(&g->dev,
+			"using random %s ethernet address\n", "host");
 
 	if (ethaddr)
 		memcpy(ethaddr, dev->host_mac, ETH_ALEN);
@@ -1250,6 +1248,9 @@ int gether_register_netdev(struct net_device *net)
 		return -EINVAL;
 	dev = netdev_priv(net);
 	g = dev->gadget;
+
+	memcpy(net->dev_addr, dev->dev_mac, ETH_ALEN);
+
 	status = register_netdev(net);
 	if (status < 0) {
 		dev_dbg(&g->dev, "register_netdev failed, %d\n", status);
