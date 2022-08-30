@@ -609,6 +609,8 @@ kernel command line.
 					google's original retpoline
 		retpoline,amd
 					AMD-specific minimal thunk
+		ibrs
+					use IBRS to protect kernel
 
 		Not specifying this option is equivalent to
 		spectre_v2=auto.
