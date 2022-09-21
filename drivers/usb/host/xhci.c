@@ -1168,7 +1168,10 @@ int xhci_resume(struct xhci_hcd *xhci, bool hibernated)
 	}
 
 	/* If restore operation fails, re-initialize the HC during resume */
-	if ((temp & STS_SRE) || hibernated) {
+	if ((temp & (STS_SRE | STS_HCE)) || hibernated) {
+		if (!xhci->broken_suspend)
+			xhci_warn(xhci, "xHC error in resume, USBSTS 0x%x, Reinit\n", temp);
+	}
 
 		if ((xhci->quirks & XHCI_COMP_MODE_QUIRK) &&
 				!(xhci_all_ports_seen_u0(xhci))) {
