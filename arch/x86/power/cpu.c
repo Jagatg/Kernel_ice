@@ -479,6 +479,7 @@ static int msr_save_cpuid_features(const struct x86_cpu_id *c)
 {
 	u32 cpuid_msr_id[] = {
 		MSR_AMD64_CPUID_FN_1,
+		MSR_AMD64_DE_CFG,
 	};
 
 	pr_info("x86/pm: family %#hx cpu detected, MSR saving is needed during suspending.\n",
