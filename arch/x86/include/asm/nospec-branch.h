@@ -242,6 +242,7 @@ enum spectre_v2_mitigation {
 	SPECTRE_V2_RETPOLINE_GENERIC,
 	SPECTRE_V2_RETPOLINE_AMD,
 	SPECTRE_V2_IBRS_ENHANCED,
+	SPECTRE_V2_IBRS,
 };
 
 /* The indirect branch speculation control variants */
