@@ -611,6 +611,13 @@ static void udf_do_extend_final_block(struct inode *inode,
 	struct super_block *sb = inode->i_sb;
 	uint32_t added_bytes;
 
+	/*
+	 * Extent already large enough? It may be already rounded up to block
+	 * size...
+	 */
+	if (final_block_len <=
+	    (last_ext->extLength & (sb->s_blocksize - 1)))
+		return;
 	added_bytes = final_block_len -
 		      (last_ext->extLength & (sb->s_blocksize - 1));
 	last_ext->extLength += added_bytes;
