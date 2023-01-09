@@ -1087,6 +1087,25 @@ static int check_stack_write(struct bpf_verifier_env *env,
 	} else {
 		u8 type = STACK_MISC;
 
+		for (i = 0; i < size; i++) {
+			u8 slot_type =
+				state->stack[spi].slot_type[(slot - i) % BPF_REG_SIZE];
+
+			if (slot_type != STACK_MISC && slot_type != STACK_ZERO) {
+				int *poff = &env->insn_aux_data[insn_idx].sanitize_stack_off;
+				int soff = (-spi - 1) * BPF_REG_SIZE;
+
+				if (*poff && *poff != soff) {
+					verbose(env,
+						"insn %d cannot access two stack slots fp%d and fp%d",
+						insn_idx, *poff, soff);
+					return -EINVAL;
+				}
+				*poff = soff;
+				break;
+			}
+		}
+
 		/* regular write of data into stack */
 		state->stack[spi].spilled_ptr = (struct bpf_reg_state) {};
 
