@@ -1100,7 +1100,6 @@ static struct inode *ext4_alloc_inode(struct super_block *sb)
 	ei->i_da_metadata_calc_len = 0;
 	ei->i_da_metadata_calc_last_lblock = 0;
 	spin_lock_init(&(ei->i_block_reservation_lock));
-	ext4_init_pending_tree(&ei->i_pending_tree);
 #ifdef CONFIG_QUOTA
 	ei->i_reserved_quota = 0;
 	memset(&ei->i_dquot, 0, sizeof(ei->i_dquot));
@@ -6343,10 +6342,6 @@ static int __init ext4_init_fs(void)
 	if (err)
 		return err;
 
-	err = ext4_init_pending();
-	if (err)
-		goto out7;
-
 	err = ext4_init_post_read_processing();
 	if (err)
 		goto out6;
@@ -6391,8 +6386,6 @@ out4:
 out5:
 	ext4_exit_post_read_processing();
 out6:
-	ext4_exit_pending();
-out7:
 	ext4_exit_es();
 
 	return err;
@@ -6410,7 +6403,6 @@ static void __exit ext4_exit_fs(void)
 	ext4_exit_system_zone();
 	ext4_exit_pageio();
 	ext4_exit_post_read_processing();
-	ext4_exit_pending();
 	ext4_exit_es();
 }
 
