@@ -595,6 +595,9 @@ kernel command line.
 		CONFIG_RETPOLINE configuration option, and the
 		compiler with which the kernel was built.
 
+		On CPUs with enhanced or automatic IBRS, this selects
+		that mitigation.
+
 		Selecting 'on' will also enable the mitigation
 		against user space to user space task attacks.
 
