@@ -56,6 +56,7 @@ static int amdgpu_sched_process_priority_override(struct amdgpu_device *adev,
 	struct file *filp = fget(fd);
 	struct drm_file *file;
 	struct amdgpu_fpriv *fpriv;
+	struct amdgpu_ctx_mgr *mgr;
 	struct amdgpu_ctx *ctx;
 	uint32_t id;
 
@@ -64,8 +65,11 @@ static int amdgpu_sched_process_priority_override(struct amdgpu_device *adev,
 
 	file = filp->private_data;
 	fpriv = file->driver_priv;
-	idr_for_each_entry(&fpriv->ctx_mgr.ctx_handles, ctx, id)
+	mgr = &fpriv->ctx_mgr;
+	mutex_lock(&mgr->lock);
+	idr_for_each_entry(&mgr->ctx_handles, ctx, id)
 		amdgpu_ctx_priority_override(ctx, priority);
+	mutex_unlock(&mgr->lock);
 
 	fput(filp);
 
