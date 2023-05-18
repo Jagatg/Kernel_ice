@@ -206,7 +206,6 @@ static int mtk_disp_pwm_config(struct pwm_chip *chip, struct pwm_device *pwm,
 		high_width, period);
 
 	pwm_src_power_on(mdp);
-
 	if (mdp->data->bls_debug && !mdp->data->has_commit) {
 		/*
 		 * For MT2701, disable double buffer before writing register
@@ -249,8 +248,10 @@ static int mtk_disp_pwm_enable(struct pwm_chip *chip, struct pwm_device *pwm)
 
 	dev_info(mdp->chip.dev, "%s\n", __func__);
 	err = clk_prepare_enable(mdp->clk_main);
-	if (err < 0)
+	if (err < 0) {
+		dev_err(chip->dev, "Can't enable mdp->clk_main: %pe\n", ERR_PTR(err));
 		return err;
+	}
 
 	err = clk_prepare_enable(mdp->clk_mm);
 	if (err < 0) {
