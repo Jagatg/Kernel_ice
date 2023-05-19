@@ -112,7 +112,6 @@ enum tick_dep_bits {
 #define TICK_DEP_MASK_SCHED		(1 << TICK_DEP_BIT_SCHED)
 #define TICK_DEP_MASK_CLOCK_UNSTABLE	(1 << TICK_DEP_BIT_CLOCK_UNSTABLE)
 #define TICK_DEP_MASK_RCU		(1 << TICK_DEP_BIT_RCU)
-
 extern void register_tick_sched_wakeup_callback(void (*cb)(void));
 
 #ifdef CONFIG_NO_HZ_COMMON
