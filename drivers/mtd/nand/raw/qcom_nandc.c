@@ -2988,7 +2988,7 @@ err_aon_clk:
 err_core_clk:
 	qcom_nandc_unalloc(nandc);
 err_nandc_alloc:
-	dma_unmap_resource(dev, res->start, resource_size(res),
+	dma_unmap_resource(dev, nandc->base_dma, resource_size(res),
 			   DMA_BIDIRECTIONAL, 0);
 
 	return ret;
