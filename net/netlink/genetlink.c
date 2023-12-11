@@ -976,6 +976,9 @@ static int genl_bind(struct net *net, int group)
 
 			if (!f->netnsok && net != &init_net)
 				err = -ENOENT;
+			else if ((f->mcgrps[fam_grp].flags & GENL_UNS_ADMIN_PERM) &&
+				 !ns_capable(net->user_ns, CAP_NET_ADMIN))
+				err = -EPERM;
 			else if (f->mcast_bind)
 				err = f->mcast_bind(net, fam_grp);
 			else
