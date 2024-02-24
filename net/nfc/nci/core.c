@@ -1192,6 +1192,8 @@ EXPORT_SYMBOL(nci_allocate_device);
 void nci_free_device(struct nci_dev *ndev)
 {
 	nfc_free_device(ndev->nfc_dev);
+	nci_hci_deallocate(ndev);
+
 	/* drop partial rx data packet if present */
 	if (ndev->rx_data_reassembly)
 		kfree_skb(ndev->rx_data_reassembly);
