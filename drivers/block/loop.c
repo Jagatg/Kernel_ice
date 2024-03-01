@@ -1021,6 +1021,10 @@ loop_set_status_from_info(struct loop_device *lo,
 	if ((unsigned int) info->lo_encrypt_key_size > LO_KEY_SIZE)
 		return -EINVAL;
 
+	if ((loff_t)info->lo_offset < 0 ||
+	    (loff_t)info->lo_sizelimit < 0)
+		return -EOVERFLOW;
+
 	err = loop_release_xfer(lo);
 	if (err)
 		return err;
@@ -1042,6 +1046,7 @@ loop_set_status_from_info(struct loop_device *lo,
 
 	lo->lo_offset = info->lo_offset;
 	lo->lo_sizelimit = info->lo_sizelimit;
+
 	memcpy(lo->lo_file_name, info->lo_file_name, LO_NAME_SIZE);
 	memcpy(lo->lo_crypt_name, info->lo_crypt_name, LO_NAME_SIZE);
 	lo->lo_file_name[LO_NAME_SIZE-1] = 0;
