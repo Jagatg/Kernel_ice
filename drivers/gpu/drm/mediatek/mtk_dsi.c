@@ -122,6 +122,10 @@
 #define DSI_PSCTRL 0x1c
 #define DSI_PS_WC	REG_FLD_MSB_LSB(14, 0)
 #define DSI_PS_SEL	REG_FLD_MSB_LSB(18, 16)
+#define PACKED_PS_16BIT_RGB565		(0 << 16)
+#define PACKED_PS_18BIT_RGB666		(1 << 16)
+#define LOOSELY_PS_24BIT_RGB666		(2 << 16)
+#define PACKED_PS_24BIT_RGB888		(3 << 16)
 
 #define DSI_VSA_NL 0x20
 #define DSI_VBP_NL 0x24
@@ -1264,16 +1268,20 @@ static void mtk_dsi_ps_control_vact(struct mtk_dsi *dsi)
 
 		switch (dsi->format) {
 		case MIPI_DSI_FMT_RGB888:
-			SET_VAL_MASK(value, mask, 3, DSI_PS_SEL);
+			SET_VAL_MASK(value, mask,
+				     PACKED_PS_24BIT_RGB888 >> 16, DSI_PS_SEL);
 			break;
 		case MIPI_DSI_FMT_RGB666:
-			SET_VAL_MASK(value, mask, 2, DSI_PS_SEL);
+			SET_VAL_MASK(value, mask,
+				     LOOSELY_PS_24BIT_RGB666 >> 16, DSI_PS_SEL);
 			break;
 		case MIPI_DSI_FMT_RGB666_PACKED:
-			SET_VAL_MASK(value, mask, 1, DSI_PS_SEL);
+			SET_VAL_MASK(value, mask,
+				     PACKED_PS_18BIT_RGB666 >> 16, DSI_PS_SEL);
 			break;
 		case MIPI_DSI_FMT_RGB565:
-			SET_VAL_MASK(value, mask, 0, DSI_PS_SEL);
+			SET_VAL_MASK(value, mask,
+				     PACKED_PS_16BIT_RGB565 >> 16, DSI_PS_SEL);
 			break;
 		}
 		size = ((height / line_back_to_LP) << 16) + (width * line_back_to_LP);
