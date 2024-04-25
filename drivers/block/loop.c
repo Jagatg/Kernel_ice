@@ -1422,6 +1422,9 @@ loop_set_status(struct loop_device *lo, const struct loop_info64 *info)
 
 	loop_config_discard(lo);
 
+	lo->lo_offset = info->lo_offset;
+	lo->lo_sizelimit = info->lo_sizelimit;
+
 	/* update dio if lo_offset or transfer is changed */
 	__loop_update_dio(lo, lo->use_dio);
 
