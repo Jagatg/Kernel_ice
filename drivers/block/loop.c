@@ -166,6 +166,13 @@ static loff_t get_loop_size(struct loop_device *lo, struct file *file)
 	return get_size(lo->lo_offset, lo->lo_sizelimit, file);
 }
 
+static int loop_validate_size(loff_t size)
+{
+	if ((loff_t)(sector_t)size != size)
+		return -EFBIG;
+	return 0;
+}
+
 static void __loop_update_dio(struct loop_device *lo, bool dio)
 {
 	struct file *file = lo->lo_backing_file;
@@ -1105,7 +1112,16 @@ static int loop_configure(struct loop_device *lo, fmode_t mode,
 	mapping = file->f_mapping;
 	inode = mapping->host;
 
-	size = get_loop_size(lo, file);
+	if (config->info.lo_offset > LLONG_MAX ||
+	    config->info.lo_sizelimit > LLONG_MAX) {
+		error = -EOVERFLOW;
+		goto out_unlock;
+	}
+	size = get_size(config->info.lo_offset, config->info.lo_sizelimit,
+			file);
+	error = loop_validate_size(size);
+	if (error)
+		goto out_unlock;
 
 	if ((config->info.lo_flags & ~LOOP_CONFIGURE_SETTABLE_FLAGS) != 0) {
 		error = -EINVAL;
@@ -1376,6 +1392,15 @@ loop_set_status(struct loop_device *lo, const struct loop_info64 *info)
 		goto out_unfreeze;
 	}
 
+	if (info->lo_offset <= LLONG_MAX &&
+	    info->lo_sizelimit <= LLONG_MAX) {
+		err = loop_validate_size(get_size(info->lo_offset,
+						  info->lo_sizelimit,
+						  lo->lo_backing_file));
+		if (err)
+			goto out_unfreeze;
+	}
+
 	prev_lo_flags = lo->lo_flags;
 
 	err = loop_set_status_from_info(lo, info);
@@ -1574,6 +1599,8 @@ static int loop_set_capacity(struct loop_device *lo)
 		return -ENXIO;
 
 	size = get_loop_size(lo, lo->lo_backing_file);
+	if (loop_validate_size(size))
+		return -EFBIG;
 	loop_set_size(lo, size);
 
 	return 0;
