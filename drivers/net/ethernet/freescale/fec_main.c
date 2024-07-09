@@ -3341,14 +3341,6 @@ static void fec_enet_deinit(struct net_device *ndev)
 	fec_enet_free_queue(ndev);
 }
 
-static void fec_enet_deinit(struct net_device *ndev)
-{
-	struct fec_enet_private *fep = netdev_priv(ndev);
-
-	netif_napi_del(&fep->napi);
-	fec_enet_free_queue(ndev);
-}
-
 #ifdef CONFIG_OF
 static int fec_reset_phy(struct platform_device *pdev)
 {
