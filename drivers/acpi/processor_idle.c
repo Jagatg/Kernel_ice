@@ -563,6 +563,7 @@ static void acpi_cst_latency_sort(struct acpi_processor_cx *states, size_t lengt
 		}
 	}
 }
+
 static int acpi_processor_power_verify(struct acpi_processor *pr)
 {
 	unsigned int i;

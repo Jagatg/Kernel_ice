@@ -75,6 +75,7 @@
 
 #define PPP_PROTO_LEN	2
 #define PPP_LCP_HDRLEN	4
+
 /*
  * An instance of /dev/ppp can be associated with either a ppp
  * interface unit or a ppp channel.  In both cases, file->private_data

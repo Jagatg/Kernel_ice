@@ -778,13 +778,14 @@ static struct slave *bond_find_best_slave(struct bonding *bond)
 static bool bond_should_notify_peers(struct bonding *bond)
 {
 	struct slave *slave = rcu_dereference_rtnl(bond->curr_active_slave);
-	netdev_dbg(bond->dev, "bond_should_notify_peers: slave %s\n",
-		   slave ? slave->dev->name : "NULL");
 
 	if (!slave || !bond->send_peer_notif ||
 	    !netif_carrier_ok(bond->dev) ||
 	    test_bit(__LINK_STATE_LINKWATCH_PENDING, &slave->dev->state))
 		return false;
+
+	netdev_dbg(bond->dev, "bond_should_notify_peers: slave %s\n",
+		   slave->dev->name);
 
 	return true;
 }
