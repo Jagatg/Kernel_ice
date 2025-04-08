@@ -1299,16 +1299,16 @@ static void __init spectre_v2_determine_rsb_fill_type_at_vmexit(enum spectre_v2_
 	case SPECTRE_V2_IBRS_ENHANCED:
 		if (boot_cpu_has_bug(X86_BUG_EIBRS_PBRSB) &&
 		    (boot_cpu_data.x86_vendor == X86_VENDOR_INTEL)) {
-			setup_force_cpu_cap(X86_FEATURE_RSB_VMEXIT_LITE);
 			pr_info("Spectre v2 / PBRSB-eIBRS: Retire a single CALL on VMEXIT\n");
+			setup_force_cpu_cap(X86_FEATURE_RSB_VMEXIT_LITE);
 		}
 		return;
 
 	case SPECTRE_V2_IBRS:
 	case SPECTRE_V2_RETPOLINE_GENERIC:
 	case SPECTRE_V2_RETPOLINE_AMD:
-		setup_force_cpu_cap(X86_FEATURE_RSB_VMEXIT);
 		pr_info("Spectre v2 / SpectreRSB : Filling RSB on VMEXIT\n");
+		setup_force_cpu_cap(X86_FEATURE_RSB_VMEXIT);
 		return;
 	}
 
