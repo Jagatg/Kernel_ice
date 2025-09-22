@@ -156,7 +156,6 @@ void jfs_evict_inode(struct inode *inode)
 		dquot_initialize(inode);
 
 		truncate_inode_pages_final(&inode->i_data);
-		truncate_inode_pages_final(&inode->i_data);
 		if (JFS_IP(inode)->fileset == FILESYSTEM_I) {
 			struct inode *ipimap = JFS_SBI(inode->i_sb)->ipimap;
 
