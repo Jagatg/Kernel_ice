@@ -885,7 +885,6 @@ static int __maybe_unused rcar_can_resume(struct device *dev)
 	}
 
 	rcar_can_start(ndev);
-
 	if (netif_running(ndev)) {
 		netif_device_attach(ndev);
 		netif_start_queue(ndev);
