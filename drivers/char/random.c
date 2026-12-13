@@ -1702,6 +1702,11 @@ u64 get_random_u64(void)
 
 	warn_unseeded_randomness(&previous);
 
+	if (!crng_ready()) {
+		_get_random_bytes(&ret, sizeof(ret));
+		return ret;
+	}
+
 	local_irq_save(flags);
 	batch = raw_cpu_ptr(&batched_entropy_u64);
 
@@ -1739,6 +1744,11 @@ u32 get_random_u32(void)
 	int next_gen;
 
 	warn_unseeded_randomness(&previous);
+
+	if (!crng_ready()) {
+		_get_random_bytes(&ret, sizeof(ret));
+		return ret;
+	}
 
 	local_irq_save(flags);
 	batch = raw_cpu_ptr(&batched_entropy_u32);
