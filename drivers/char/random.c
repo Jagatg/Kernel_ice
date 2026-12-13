@@ -838,11 +838,19 @@ static void add_timer_randomness(struct timer_rand_state *state, unsigned num)
 {
 	unsigned long entropy = random_get_entropy(), now = jiffies, flags;
 	long delta, delta2, delta3;
+	unsigned int bits;
+	struct fast_pool *fast_pool;
+	bool in_hardirq = in_irq();
 
-	spin_lock_irqsave(&input_pool.lock, flags);
-	_mix_pool_bytes(&entropy, sizeof(entropy));
-	_mix_pool_bytes(&num, sizeof(num));
-	spin_unlock_irqrestore(&input_pool.lock, flags);
+	if (in_hardirq) {
+		fast_pool = this_cpu_ptr(&irq_randomness);
+		fast_mix(fast_pool->pool, (unsigned long[2]){ entropy, num });
+	} else {
+		spin_lock_irqsave(&input_pool.lock, flags);
+		_mix_pool_bytes(&entropy, sizeof(entropy));
+		_mix_pool_bytes(&num, sizeof(num));
+		spin_unlock_irqrestore(&input_pool.lock, flags);
+	}
 
 	/*
 	 * Calculate number of bits of randomness we probably added.
@@ -874,7 +882,11 @@ static void add_timer_randomness(struct timer_rand_state *state, unsigned num)
 	 * Round down by 1 bit on general principles,
 	 * and limit entropy estimate to 12 bits.
 	 */
-	credit_entropy_bits(min_t(int, fls(delta >> 1), 11));
+	bits = min_t(unsigned int, fls(delta >> 1), 11);
+	if (in_hardirq)
+		atomic_add(max(1U, bits * 64) - 1, &fast_pool->count);
+	else
+		credit_entropy_bits(bits);
 }
 
 void add_input_randomness(unsigned int type, unsigned int code,
@@ -920,6 +932,7 @@ static void mix_interrupt_randomness(struct work_struct *work)
 	 * other half as the next key that carries over.
 	 */
 	unsigned long pool[2];
+	unsigned int count;
 
 	local_irq_disable();
 	if (fast_pool != this_cpu_ptr(&irq_randomness)) {
@@ -929,6 +942,7 @@ static void mix_interrupt_randomness(struct work_struct *work)
 	}
 
 	memcpy(pool, fast_pool->pool, sizeof(pool));
+	count = (unsigned int)atomic_read(&fast_pool->count);
 	atomic_set(&fast_pool->count, 0);
 	fast_pool->last = jiffies;
 	local_irq_enable();
@@ -938,7 +952,7 @@ static void mix_interrupt_randomness(struct work_struct *work)
 		mix_pool_bytes(pool, sizeof(pool));
 	} else {
 		mix_pool_bytes(pool, sizeof(pool));
-		credit_entropy_bits(1);
+		credit_entropy_bits(max(1U, (count & U16_MAX) / 64));
 	}
 	memzero_explicit(pool, sizeof(pool));
 }
