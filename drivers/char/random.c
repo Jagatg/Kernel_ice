@@ -1442,40 +1442,45 @@ static __poll_t random_poll(struct file *file, poll_table *wait)
 	return mask;
 }
 
-static int write_pool(const char __user *buffer, size_t count)
+static ssize_t write_pool(const char __user *buffer, size_t count)
 {
 	size_t bytes;
-	int ret = 0;
+	size_t left;
+	ssize_t ret = 0;
 	u8 buf[BLAKE2S_BLOCK_SIZE];
 	const char __user *p = buffer;
 
+	if (!count)
+		return 0;
+
 	while (count > 0) {
 		bytes = min(count, sizeof(buf));
-		if (copy_from_user(buf, p, bytes)) {
-			ret = -EFAULT;
-			goto out;
-		}
+		left = copy_from_user(buf, p, bytes);
+		bytes -= left;
 		count -= bytes;
 		p += bytes;
-		mix_pool_bytes(buf, bytes);
-		cond_resched();
+		if (bytes)
+			mix_pool_bytes(buf, bytes);
+		ret += bytes;
+		if (left || !count)
+			break;
+
+		BUILD_BUG_ON(PAGE_SIZE % BLAKE2S_BLOCK_SIZE != 0);
+		if (ret % PAGE_SIZE == 0) {
+			if (signal_pending(current))
+				break;
+			cond_resched();
+		}
 	}
 
-out:
 	memzero_explicit(buf, sizeof(buf));
-	return ret;
+	return ret ? ret : -EFAULT;
 }
 
 static ssize_t random_write(struct file *file, const char __user *buffer,
 			    size_t count, loff_t *ppos)
 {
-	size_t ret;
-
-	ret = write_pool(buffer, count);
-	if (ret)
-		return ret;
-
-	return (ssize_t)count;
+	return write_pool(buffer, count);
 }
 
 static long random_ioctl(struct file *f, unsigned int cmd, unsigned long arg)
@@ -1511,6 +1516,8 @@ static long random_ioctl(struct file *f, unsigned int cmd, unsigned long arg)
 		retval = write_pool((const char __user *)p, size);
 		if (retval < 0)
 			return retval;
+		if (retval != size)
+			return -EFAULT;
 		credit_entropy_bits(ent_count);
 		return 0;
 	case RNDZAPENTCNT:
