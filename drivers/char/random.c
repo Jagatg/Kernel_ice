@@ -238,6 +238,7 @@
 #include <linux/completion.h>
 #include <linux/uuid.h>
 #include <linux/uaccess.h>
+#include <linux/timekeeping.h>
 #include <crypto/chacha.h>
 #include <crypto/blake2s.h>
 #include <asm/processor.h>
@@ -655,6 +656,23 @@ static void crng_reseed(struct crng_state *crng)
 		crng_finalize_init();
 }
 
+static bool crng_has_old_seed(unsigned long init_time)
+{
+	static bool early_boot = true;
+	unsigned long interval = CRNG_RESEED_INTERVAL;
+
+	if (unlikely(READ_ONCE(early_boot))) {
+		unsigned long uptime = ktime_get_seconds();
+
+		if (uptime >= CRNG_RESEED_INTERVAL / HZ * 2)
+			WRITE_ONCE(early_boot, false);
+		else
+			interval = max_t(unsigned long, 5 * HZ,
+					 uptime / 2 * HZ);
+	}
+	return time_after(jiffies, init_time + interval);
+}
+
 static void _extract_crng(struct crng_state *crng,
 			  __u8 out[CHACHA_BLOCK_SIZE])
 {
@@ -663,7 +681,7 @@ static void _extract_crng(struct crng_state *crng,
 	if (crng_ready()) {
 		init_time = READ_ONCE(crng->init_time);
 		if (time_after(READ_ONCE(crng_global_init_time), init_time) ||
-		    time_after(jiffies, init_time + CRNG_RESEED_INTERVAL))
+		    crng_has_old_seed(init_time))
 			crng_reseed(crng);
 	}
 	spin_lock_irqsave(&crng->lock, flags);
