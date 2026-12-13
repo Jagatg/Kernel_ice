@@ -680,7 +680,7 @@ static bool crng_has_old_seed(unsigned long init_time)
 			interval = max_t(unsigned long, 5 * HZ,
 					 uptime / 2 * HZ);
 	}
-	return time_after(jiffies, init_time + interval);
+	return time_is_before_jiffies(init_time + interval);
 }
 
 static void _extract_crng(struct crng_state *crng,
