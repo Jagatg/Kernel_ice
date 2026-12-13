@@ -485,22 +485,22 @@ static bool crng_init_try_arch(struct crng_state *crng)
 	return arch_init;
 }
 
-static bool __init crng_init_try_arch_early(void)
+static unsigned int __init crng_init_try_arch_early(void)
 {
 	int i;
-	bool arch_init = true;
+	unsigned int arch_bytes = (16 - 4) * sizeof(unsigned long);
 	unsigned long rv;
 
 	for (i = 4; i < 16; i++) {
 		if (!arch_get_random_seed_long_early(&rv) &&
 		    !arch_get_random_long_early(&rv)) {
 			rv = random_get_entropy();
-			arch_init = false;
+			arch_bytes -= sizeof(rv);
 		}
 		_mix_pool_bytes(&rv, sizeof(rv));
 	}
 
-	return arch_init;
+	return arch_bytes;
 }
 
 static void crng_initialize_secondary(struct crng_state *crng)
@@ -511,10 +511,10 @@ static void crng_initialize_secondary(struct crng_state *crng)
 	crng->init_time = jiffies - CRNG_RESEED_INTERVAL - 1;
 }
 
-static void __init crng_initialize_primary(bool arch_init)
+static void __init crng_initialize_primary(unsigned int arch_bytes)
 {
 	extract_entropy(&primary_crng.state[4], sizeof(u32) * 12);
-	if (arch_init && trust_cpu && !crng_ready()) {
+	if (trust_cpu && arch_bytes >= POOL_MIN_BITS / 8 && !crng_ready()) {
 		invalidate_batched_entropy();
 		numa_crng_init();
 		crng_init = CRNG_READY;
@@ -1353,20 +1353,20 @@ static void __init init_std_data(void)
  */
 int __init random_init(const char *command_line)
 {
-	bool arch_init;
+	unsigned int arch_bytes;
 
 #if defined(LATENT_ENTROPY_PLUGIN)
 	static const u8 compiletime_seed[BLAKE2S_BLOCK_SIZE] __initconst __latent_entropy;
 	_mix_pool_bytes(compiletime_seed, sizeof(compiletime_seed));
 #endif
 
-	arch_init = crng_init_try_arch_early();
+	arch_bytes = crng_init_try_arch_early();
 	init_std_data();
 	_mix_pool_bytes(command_line, strlen(command_line));
 	add_latent_entropy();
 	if (crng_need_final_init)
 		crng_finalize_init();
-	crng_initialize_primary(arch_init);
+	crng_initialize_primary(arch_bytes);
 	crng_global_init_time = jiffies;
 	if (ratelimit_disable) {
 		urandom_warning.interval = 0;
