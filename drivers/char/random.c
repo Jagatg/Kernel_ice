@@ -488,19 +488,19 @@ static bool crng_init_try_arch(struct crng_state *crng)
 static unsigned int __init crng_init_try_arch_early(void)
 {
 	int i;
-	unsigned int arch_bytes = (16 - 4) * sizeof(unsigned long);
+	unsigned int arch_bits = (16 - 4) * sizeof(unsigned long) * 8;
 	unsigned long rv;
 
 	for (i = 4; i < 16; i++) {
 		if (!arch_get_random_seed_long_early(&rv) &&
 		    !arch_get_random_long_early(&rv)) {
 			rv = random_get_entropy();
-			arch_bytes -= sizeof(rv);
+			arch_bits -= sizeof(rv) * 8;
 		}
 		_mix_pool_bytes(&rv, sizeof(rv));
 	}
 
-	return arch_bytes;
+	return arch_bits;
 }
 
 static void crng_initialize_secondary(struct crng_state *crng)
@@ -511,10 +511,10 @@ static void crng_initialize_secondary(struct crng_state *crng)
 	crng->init_time = jiffies - CRNG_RESEED_INTERVAL - 1;
 }
 
-static void __init crng_initialize_primary(unsigned int arch_bytes)
+static void __init crng_initialize_primary(unsigned int arch_bits)
 {
 	extract_entropy(&primary_crng.state[4], sizeof(u32) * 12);
-	if (trust_cpu && arch_bytes >= POOL_MIN_BITS / 8 && !crng_ready()) {
+	if (trust_cpu && arch_bits >= POOL_MIN_BITS && !crng_ready()) {
 		invalidate_batched_entropy();
 		numa_crng_init();
 		crng_init = CRNG_READY;
