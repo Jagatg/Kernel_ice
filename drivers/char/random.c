@@ -278,16 +278,16 @@ static struct crng_state primary_crng = {
 };
 
 /*
- * crng_init =  0 --> Uninitialized
- *		1 --> Initialized
- *		2 --> Initialized from input_pool
- *
- * crng_init is protected by primary_crng->lock, and only increases
- * its value (from 0->1->2).
+ * crng_init is protected by primary_crng->lock and only advances through
+ * these states.
  */
-static int crng_init = 0;
+static enum {
+	CRNG_EMPTY = 0,
+	CRNG_EARLY,
+	CRNG_READY
+} crng_init = CRNG_EMPTY;
 static bool crng_need_final_init = false;
-#define crng_ready() (likely(crng_init > 1))
+#define crng_ready() (likely(crng_init >= CRNG_READY))
 static int crng_init_cnt = 0;
 static unsigned long crng_global_init_time = 0;
 #define CRNG_INIT_CNT_THRESH (2*CHACHA_KEY_SIZE)
@@ -428,7 +428,7 @@ static void credit_entropy_bits(int nbits)
 
 	trace_credit_entropy_bits(nbits, entropy_count, _RET_IP_);
 
-	if (crng_init < 2 && entropy_count >= POOL_MIN_BITS)
+	if (!crng_ready() && entropy_count >= POOL_MIN_BITS)
 		crng_reseed(&primary_crng);
 }
 
@@ -514,10 +514,10 @@ static void crng_initialize_secondary(struct crng_state *crng)
 static void __init crng_initialize_primary(bool arch_init)
 {
 	extract_entropy(&primary_crng.state[4], sizeof(u32) * 12);
-	if (arch_init && trust_cpu && crng_init < 2) {
+	if (arch_init && trust_cpu && !crng_ready()) {
 		invalidate_batched_entropy();
 		numa_crng_init();
-		crng_init = 2;
+		crng_init = CRNG_READY;
 		pr_notice("crng init done (trusting CPU's manufacturer)\n");
 	}
 	primary_crng.init_time = jiffies - CRNG_RESEED_INTERVAL - 1;
@@ -534,7 +534,7 @@ static void crng_finalize_init(void)
 
 	invalidate_batched_entropy();
 	numa_crng_init();
-	crng_init = 2;
+	crng_init = CRNG_READY;
 	crng_need_final_init = false;
 	process_random_ready_list();
 	wake_up_interruptible(&crng_init_wait);
@@ -610,7 +610,7 @@ static void crng_pre_init_inject(const void *input, size_t len,
 
 	blake2s_init(&hash, CHACHA_KEY_SIZE);
 	spin_lock_irqsave(&primary_crng.lock, flags);
-	if (crng_init != 0) {
+	if (crng_init != CRNG_EMPTY) {
 		spin_unlock_irqrestore(&primary_crng.lock, flags);
 		return;
 	}
@@ -624,7 +624,7 @@ static void crng_pre_init_inject(const void *input, size_t len,
 				       CRNG_INIT_CNT_THRESH - crng_init_cnt);
 		if (crng_init_cnt >= CRNG_INIT_CNT_THRESH) {
 			invalidate_batched_entropy();
-			crng_init = 1;
+			crng_init = CRNG_EARLY;
 			init_done = true;
 		}
 	}
@@ -662,7 +662,7 @@ static void crng_reseed(struct crng_state *crng)
 	memzero_explicit(&buf, sizeof(buf));
 	crng->init_time = jiffies;
 	spin_unlock_irqrestore(&crng->lock, flags);
-	if (crng == &primary_crng && crng_init < 2)
+	if (crng == &primary_crng && !crng_ready())
 		crng_finalize_init();
 }
 
@@ -817,7 +817,7 @@ void add_device_randomness(const void *buf, unsigned int size)
 	unsigned long entropy = random_get_entropy();
 	unsigned long flags;
 
-	if (crng_init == 0 && size)
+	if (crng_init == CRNG_EMPTY && size)
 		crng_pre_init_inject(buf, size, false);
 
 	trace_add_device_randomness(size, _RET_IP_);
@@ -953,7 +953,7 @@ static void mix_interrupt_randomness(struct work_struct *work)
 	fast_pool->last = jiffies;
 	local_irq_enable();
 
-	if (unlikely(crng_init == 0)) {
+	if (unlikely(crng_init == CRNG_EMPTY)) {
 		crng_pre_init_inject(pool, sizeof(pool), true);
 		mix_pool_bytes(pool, sizeof(pool));
 	} else {
@@ -979,7 +979,7 @@ void add_interrupt_randomness(int irq)
 		return;
 
 	if (new_count < 64 && (!time_is_before_jiffies(fast_pool->last + HZ) ||
-			       unlikely(crng_init == 0)))
+			       unlikely(crng_init == CRNG_EMPTY)))
 		return;
 
 	if (unlikely(!fast_pool->mix.func))
@@ -1527,7 +1527,7 @@ static long random_ioctl(struct file *f, unsigned int cmd, unsigned long arg)
 	case RNDRESEEDCRNG:
 		if (!capable(CAP_SYS_ADMIN))
 			return -EPERM;
-		if (crng_init < 2)
+		if (!crng_ready())
 			return -ENODATA;
 		crng_reseed(&primary_crng);
 		WRITE_ONCE(crng_global_init_time, jiffies - 1);
@@ -1833,7 +1833,7 @@ unsigned long randomize_page(unsigned long start, unsigned long range)
 void add_hwgenerator_randomness(const char *buffer, size_t count,
 				size_t entropy)
 {
-	if (unlikely(crng_init == 0 && entropy < POOL_MIN_BITS)) {
+	if (unlikely(crng_init == CRNG_EMPTY && entropy < POOL_MIN_BITS)) {
 		crng_pre_init_inject(buffer, count, true);
 		mix_pool_bytes(buffer, count);
 		return;
