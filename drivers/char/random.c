@@ -1351,7 +1351,7 @@ static void __init init_std_data(void)
  * take care not to overwrite the precious per platform data
  * we were given.
  */
-int __init rand_initialize(void)
+int __init random_init(const char *command_line)
 {
 	bool arch_init;
 
@@ -1362,6 +1362,8 @@ int __init rand_initialize(void)
 
 	arch_init = crng_init_try_arch_early();
 	init_std_data();
+	_mix_pool_bytes(command_line, strlen(command_line));
+	add_latent_entropy();
 	if (crng_need_final_init)
 		crng_finalize_init();
 	crng_initialize_primary(arch_init);
