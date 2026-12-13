@@ -595,8 +595,8 @@ static struct crng_state *select_crng(void)
  * Early data is added directly to the primary CRNG key. Accounting is
  * reserved for sources that can be trusted to contribute entropy.
  */
-static size_t crng_pre_init_inject(const void *input, size_t len,
-				   bool account)
+static void crng_pre_init_inject(const void *input, size_t len,
+				 bool account)
 {
 	unsigned long flags;
 	bool init_done = false;
@@ -606,18 +606,16 @@ static size_t crng_pre_init_inject(const void *input, size_t len,
 	spin_lock_irqsave(&primary_crng.lock, flags);
 	if (crng_init != 0) {
 		spin_unlock_irqrestore(&primary_crng.lock, flags);
-		return 0;
+		return;
 	}
-
-	if (account)
-		len = min_t(size_t, len, CRNG_INIT_CNT_THRESH - crng_init_cnt);
 
 	blake2s_update(&hash, &primary_crng.state[4], CHACHA_KEY_SIZE);
 	blake2s_update(&hash, input, len);
 	blake2s_final(&hash, (u8 *)&primary_crng.state[4]);
 
 	if (account) {
-		crng_init_cnt += len;
+		crng_init_cnt += min_t(size_t, len,
+				       CRNG_INIT_CNT_THRESH - crng_init_cnt);
 		if (crng_init_cnt >= CRNG_INIT_CNT_THRESH) {
 			invalidate_batched_entropy();
 			crng_init = 1;
@@ -628,7 +626,6 @@ static size_t crng_pre_init_inject(const void *input, size_t len,
 
 	if (init_done)
 		pr_notice("fast init done\n");
-	return len;
 }
 
 static void crng_reseed(struct crng_state *crng)
@@ -1847,12 +1844,9 @@ void add_hwgenerator_randomness(const char *buffer, size_t count,
 				size_t entropy)
 {
 	if (unlikely(crng_init == 0 && entropy < POOL_MIN_BITS)) {
-		size_t ret = crng_pre_init_inject(buffer, count, true);
-		mix_pool_bytes(buffer, ret);
-		count -= ret;
-		buffer += ret;
-		if (!count || crng_init == 0)
-			return;
+		crng_pre_init_inject(buffer, count, true);
+		mix_pool_bytes(buffer, count);
+		return;
 	}
 
 	/* Throttle writing if we're above the trickle threshold.
