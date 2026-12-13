@@ -1376,8 +1376,14 @@ static void __init init_std_data(void)
  */
 int __init rand_initialize(void)
 {
-	bool arch_init = crng_init_try_arch_early();
+	bool arch_init;
 
+#if defined(LATENT_ENTROPY_PLUGIN)
+	static const u8 compiletime_seed[BLAKE2S_BLOCK_SIZE] __initconst __latent_entropy;
+	_mix_pool_bytes(compiletime_seed, sizeof(compiletime_seed));
+#endif
+
+	arch_init = crng_init_try_arch_early();
 	init_std_data();
 	if (crng_need_final_init)
 		crng_finalize_init();
