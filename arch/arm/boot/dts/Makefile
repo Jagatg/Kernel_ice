@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0
-dtb-y += ice.dtb
+dtb-y += ice.dtb mt6761.dtb
 dtb-$(CONFIG_ARCH_ALPINE) += \
 	alpine-db.dtb
 dtb-$(CONFIG_MACH_ARTPEC6) += \
