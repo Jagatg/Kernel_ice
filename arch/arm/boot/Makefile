@@ -29,6 +29,14 @@ export ZRELADDR INITRD_PHYS PARAMS_PHYS
 
 targets := Image zImage xipImage bootpImage uImage
 
+targets += dtbo.img
+
+quiet_cmd_dtbo = DTBO    $@
+cmd_dtbo = cp $< $@
+
+$(obj)/dtbo.img: $(obj)/dts/ice.dtb FORCE
+	$(call if_changed,dtbo)
+
 ifeq ($(CONFIG_XIP_KERNEL),y)
 
 cmd_deflate_xip_data = $(CONFIG_SHELL) -c \
