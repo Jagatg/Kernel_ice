@@ -357,11 +357,6 @@ PHONY += dtbs dtbs_install
 dtbs: prepare scripts
 	$(Q)$(MAKE) $(build)=$(boot)/dts
 
-.PHONY += dtbo.img
-
-dtbo.img: dtbs
-	$(Q)$(MAKE) $(build)=$(boot) MACHINE=$(MACHINE) $(boot)/dtbo.img
-
 dtbs_install:
 	$(Q)$(MAKE) $(dtbinst)=$(boot)/dts
 
